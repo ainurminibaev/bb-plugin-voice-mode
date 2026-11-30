@@ -285,7 +285,7 @@ export default function plugin(bb: BbPluginApi) {
 
   let previousGreeting: string | null = null;
   // One live session per bb server: starting another ends the last.
-  let endActiveSession: (() => void) | null = null;
+  const activeCalls = new Map<string, () => void>();
 
   // Thread lifecycle events fire on transitions, so a turn that starts and
   // ends between two polls can't be missed. Registered once, routed by thread.
@@ -561,7 +561,7 @@ export default function plugin(bb: BbPluginApi) {
       clearInterval(idleTimer);
       clearTimeout(routeTimer);
       watchers.get(threadId)?.delete(turnEvents);
-      if (endActiveSession === shutdown) endActiveSession = null;
+      if (activeCalls.get(threadId) === shutdown) activeCalls.delete(threadId);
       clearTimeout(liveStartupTimer);
       live?.dispose();
       if (live && ready && upstream?.readyState === WebSocket.OPEN) {
@@ -942,8 +942,6 @@ export default function plugin(bb: BbPluginApi) {
       silenceDurationMs = current.silenceDurationMs;
       noiseReduction = current.noiseReduction;
       startContext = contextUpdate(thread.title ?? thread.titleFallback ?? "Untitled", output);
-      endActiveSession?.();
-      endActiveSession = shutdown;
       if (current.connection === "live-first" && !current.openaiApiKey?.trim()) return switchToSubscription("Ключ Live не задан.");
       const connection = await resolveConnection();
       timing("route-resolved");
@@ -955,6 +953,8 @@ export default function plugin(bb: BbPluginApi) {
         browser = socket;
         timing("client-open");
         if (!/^thr_[a-z0-9]+$/u.test(threadId)) return fail(new Error("Missing or invalid threadId"));
+        activeCalls.get(threadId)?.();
+        activeCalls.set(threadId, shutdown);
         start().catch(fail);
       },
       onMessage(_socket, data) {

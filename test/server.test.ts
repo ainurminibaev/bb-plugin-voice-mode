@@ -407,9 +407,9 @@ describe("session", () => {
     expect(outputs.find((o) => o.item.call_id === "second")!.item.output).toMatch(/^Not sent/);
   });
 
-  it("keeps one live session per bb server", async () => {
+  it("replaces an existing call in the same thread", async () => {
     const { harness, toBrowser } = await liveSession();
-    await harness.experimental_openWebSocket(`/session?threadId=thr_other`);
+    await harness.experimental_openWebSocket(`/session?threadId=${THREAD}`);
     await flush();
     expect(toBrowser().some((m) => m.type === "ENDED")).toBe(true);
   });
@@ -969,4 +969,24 @@ describe("spoken language", () => {
     expect(update.session.instructions).toContain(language === "en" ? "Speak English" : "language the caller is speaking");
     await browser.receive(JSON.stringify({type:"END"}));
   });
+});
+
+it("keeps the owner's call open across three calls in a second thread", async () => {
+  const { harness, browser, toBrowser } = await startSession({ connectionPlugin: true, buffered: true });
+  const testCall = () => harness.experimental_openWebSocket("/session?threadId=thr_other&transport=buffered");
+  const previous = await testCall();
+  await flush();
+  const second = await testCall();
+  await flush();
+  const third = await testCall();
+  await flush();
+  const ended = (peer: typeof browser) => peer.sent.some(frame => JSON.parse(String(frame)).event?.type === "ENDED");
+  expect(ended(previous)).toBe(true);
+  expect(ended(second)).toBe(true);
+  expect(ended(third)).toBe(false);
+  expect(toBrowser().some(frame => (frame.event as { type?: string })?.type === "ENDED")).toBe(false);
+  await harness.experimental_openWebSocket(`/session?threadId=${THREAD}`);
+  await flush();
+  expect(ended(browser)).toBe(true);
+  expect(ended(third)).toBe(false);
 });
