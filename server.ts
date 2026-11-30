@@ -284,7 +284,7 @@ export default function plugin(bb: BbPluginApi) {
   });
 
   let previousGreeting: string | null = null;
-  // One live session per bb server: starting another ends the last.
+  // One live session per thread. A new call takes over that thread only.
   const activeCalls = new Map<string, (reason?: "transferred") => void>();
 
   // Thread lifecycle events fire on transitions, so a turn that starts and

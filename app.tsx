@@ -293,6 +293,18 @@ function useSlidingWidth(ref: React.RefObject<HTMLElement | null>, session: Voic
   });
 }
 
+function TransferNotice({ session, className }: { session: VoiceSession; className?: string }) {
+  return (
+    <div data-phase="transferred" className={cn("flex flex-wrap items-center gap-2 rounded-xl border bg-background p-2", className)}>
+      <span role="status" aria-live="polite" className="text-xs">{LABELS.transferred}</span>
+      <button type="button" onClick={() => void session.start()} className="rounded border px-2 py-1 text-xs">Вернуть сюда</button>
+      <button type="button" aria-label="Закрыть уведомление" title="Закрыть уведомление" onClick={() => void session.stop()} className={PILL_BUTTON_IDLE}>
+        <Glyph name="x" />
+      </button>
+    </div>
+  );
+}
+
 function VoicePill({
   session,
   closing = false,
@@ -320,6 +332,7 @@ function VoicePill({
   }, [phase, session]);
 
   if (phase === "off") return null;
+  if (phase === "transferred") return <TransferNotice session={session} />;
   const micActive = phase === "listening" || phase === "speaking";
   // Errors are usually setup problems (no key, no connection plugin), so say
   // what went wrong in the pill rather than only in a tooltip.
@@ -361,7 +374,7 @@ function VoicePill({
       ) : null}
       <button
         type="button"
-        aria-label={phase === "transferred" ? "Закрыть уведомление" : phase === "error" ? "Dismiss voice mode error" : "End voice mode"}
+        aria-label={phase === "error" ? "Dismiss voice mode error" : "End voice mode"}
         title={phase === "error" ? caption || "Dismiss" : "End voice mode"}
         onClick={() => void (phase === "error" ? session.dismissError() : session.stop())}
         className={PILL_BUTTON_IDLE}
@@ -824,6 +837,7 @@ function FloatingPill({ session, placement }: { session: VoiceSession; placement
   const navigate = useBbNavigate();
   // Detailed unless the user picked compact (also while settings are loading, so it doesn't flip).
   const detailed = useSettings().values?.widgetStyle !== "compact";
+  if (phase === "transferred") return <TransferNotice session={session} className={placement === "floating" ? "fixed bottom-4 left-4 z-50 max-w-72 shadow-lg" : "w-full"} />;
   const micActive = phase === "listening" || phase === "speaking";
   const status = muted && micActive ? "Muted" : LABELS[phase];
   const detail = [route, agentStatus ? `Agent: ${agentStatus}` : "", caption].filter(Boolean).join("\n");
@@ -867,7 +881,7 @@ function FloatingPill({ session, placement }: { session: VoiceSession; placement
       ) : null}
       <button
         type="button"
-        aria-label={phase === "transferred" ? "Закрыть уведомление" : "End voice mode"}
+        aria-label="End voice mode"
         title="End voice mode"
         onClick={() => void session.stop()}
         className={DOCK_BUTTON_IDLE}
