@@ -34,7 +34,7 @@ const LABELS: Record<Phase, string> = {
   listening: "Listening",
   speaking: "Speaking",
   error: "Voice mode error",
-  transferred: "Разговор продолжен на другом устройстве",
+  transferred: "Call continued on another device",
 };
 const ERROR_DISMISS_MS = 6000;
 
@@ -297,8 +297,8 @@ function TransferNotice({ session, className }: { session: VoiceSession; classNa
   return (
     <div data-phase="transferred" className={cn("flex flex-wrap items-center gap-2 rounded-xl border bg-background p-2", className)}>
       <span role="status" aria-live="polite" className="text-xs">{LABELS.transferred}</span>
-      <button type="button" onClick={() => void session.start()} className="rounded border px-2 py-1 text-xs">Вернуть сюда</button>
-      <button type="button" aria-label="Закрыть уведомление" title="Закрыть уведомление" onClick={() => void session.stop()} className={PILL_BUTTON_IDLE}>
+      <button type="button" onClick={() => void session.start()} className="rounded border px-2 py-1 text-xs">Take call back</button>
+      <button type="button" aria-label="Dismiss notice" title="Dismiss notice" onClick={() => void session.stop()} className={PILL_BUTTON_IDLE}>
         <Glyph name="x" />
       </button>
     </div>
