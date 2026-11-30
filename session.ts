@@ -8,7 +8,7 @@ import { Player, startMic } from "./audio";
 
 const PLUGIN_ID = "voice-mode";
 
-export type Phase = "off" | "connecting" | "listening" | "speaking" | "error";
+export type Phase = "off" | "connecting" | "listening" | "speaking" | "error" | "transferred";
 
 export interface VoiceState {
   phase: Phase;
@@ -87,6 +87,7 @@ export class VoiceSession {
   }
 
   async stop() {
+    if (this.state.phase === "transferred") this.set({ phase: "off" });
     const run = this.teardown;
     this.teardown = null;
     await run?.();
@@ -192,7 +193,7 @@ export class VoiceSession {
           await cleanup("error");
           break;
         case "ENDED":
-          await cleanup("off");
+          await cleanup(message.reason === "transferred" ? "transferred" : "off");
           break;
       }
     };
@@ -228,7 +229,7 @@ export function subscribeAll(listener: () => void) {
 /** The session to show in the floating pill: live, but no composer of its thread on screen. */
 export function undockedSession(): VoiceSession | null {
   for (const session of sessions.values()) {
-    if (isLive(session.state.phase) && !session.docked) return session;
+    if ((isLive(session.state.phase) || session.state.phase === "transferred") && !session.docked) return session;
   }
   return null;
 }

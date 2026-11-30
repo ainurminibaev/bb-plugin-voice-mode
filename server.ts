@@ -62,7 +62,7 @@ export type ServerToBrowser =
   | { type: "TOOL"; name: string; detail: string }
   | { type: "AGENT_STATUS"; status: string }
   | { type: "ERROR"; message: string }
-  | { type: "ENDED" };
+  | { type: "ENDED"; reason?: "transferred" };
 
 /** Messages the browser sends to the backend. */
 export type BrowserToServer = { type: "AUDIO"; base64Data: string } | { type: "CLIENT_READY" } | { type: "END" };
@@ -285,7 +285,7 @@ export default function plugin(bb: BbPluginApi) {
 
   let previousGreeting: string | null = null;
   // One live session per bb server: starting another ends the last.
-  const activeCalls = new Map<string, () => void>();
+  const activeCalls = new Map<string, (reason?: "transferred") => void>();
 
   // Thread lifecycle events fire on transitions, so a turn that starts and
   // ends between two polls can't be missed. Registered once, routed by thread.
@@ -554,9 +554,9 @@ export default function plugin(bb: BbPluginApi) {
         queueUpdate("[bb update] You need the user to answer a question or approve an action in the BB interface. Explain this in first person, briefly, without inventing the question or approval.");
       },
     };
-    const shutdown = () => {
+    const shutdown = (reason?: "transferred") => {
       if (closed) return;
-      toBrowser({ type: "ENDED" });
+      toBrowser({ type: "ENDED", reason });
       closed = true;
       clearInterval(idleTimer);
       clearTimeout(routeTimer);
@@ -953,7 +953,7 @@ export default function plugin(bb: BbPluginApi) {
         browser = socket;
         timing("client-open");
         if (!/^thr_[a-z0-9]+$/u.test(threadId)) return fail(new Error("Missing or invalid threadId"));
-        activeCalls.get(threadId)?.();
+        activeCalls.get(threadId)?.("transferred");
         activeCalls.set(threadId, shutdown);
         start().catch(fail);
       },

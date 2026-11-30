@@ -34,6 +34,7 @@ const LABELS: Record<Phase, string> = {
   listening: "Listening",
   speaking: "Speaking",
   error: "Voice mode error",
+  transferred: "Разговор продолжен на другом устройстве",
 };
 const ERROR_DISMISS_MS = 6000;
 
@@ -360,7 +361,7 @@ function VoicePill({
       ) : null}
       <button
         type="button"
-        aria-label={phase === "error" ? "Dismiss voice mode error" : "End voice mode"}
+        aria-label={phase === "transferred" ? "Закрыть уведомление" : phase === "error" ? "Dismiss voice mode error" : "End voice mode"}
         title={phase === "error" ? caption || "Dismiss" : "End voice mode"}
         onClick={() => void (phase === "error" ? session.dismissError() : session.stop())}
         className={PILL_BUTTON_IDLE}
@@ -736,7 +737,7 @@ function ThreadComposerVoice({
   );
   // Without a composer slot to sit in, only a live session is worth showing
   // (mute, end, back to the thread).
-  const inline = undocked || isLive(phase) || phase === "error" || closing;
+  const inline = undocked || isLive(phase) || phase === "error" || phase === "transferred" || closing;
   return (
     <>
       <span ref={anchor} hidden />
@@ -866,7 +867,7 @@ function FloatingPill({ session, placement }: { session: VoiceSession; placement
       ) : null}
       <button
         type="button"
-        aria-label="End voice mode"
+        aria-label={phase === "transferred" ? "Закрыть уведомление" : "End voice mode"}
         title="End voice mode"
         onClick={() => void session.stop()}
         className={DOCK_BUTTON_IDLE}

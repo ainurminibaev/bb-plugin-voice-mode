@@ -411,7 +411,7 @@ describe("session", () => {
     const { harness, toBrowser } = await liveSession();
     await harness.experimental_openWebSocket(`/session?threadId=${THREAD}`);
     await flush();
-    expect(toBrowser().some((m) => m.type === "ENDED")).toBe(true);
+    expect(toBrowser()).toContainEqual({ type: "ENDED", reason: "transferred" });
   });
 
   it("interrupts playback and trims the reply when the user talks over it", async () => {
