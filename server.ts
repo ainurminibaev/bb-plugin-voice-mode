@@ -449,6 +449,13 @@ export default function plugin(bb: BbPluginApi) {
     // turn is running (and not blocked on the user), wait up to AGENT_WAIT_MS;
     // never past MAX_SESSION_MS.
     const startedAt = Date.now();
+    const timelineOrigin = performance.now();
+    const measured = new Set<string>();
+    function timing(stage: string, once = false) {
+      if (once && measured.has(stage)) return;
+      if (once) measured.add(stage);
+      bb.log.info(`voice timing ${threadId} ${stage} ${Math.round(performance.now() - timelineOrigin)}ms`);
+    }
     let lastActivity = startedAt;
     const idleTimer = setInterval(() => {
       const now = Date.now();
@@ -464,7 +471,16 @@ export default function plugin(bb: BbPluginApi) {
     }, IDLE_CHECK_MS);
 
     const toBrowser = (message: ServerToBrowser) => {
-      if (!closed) browser?.send(JSON.stringify(message));
+      if (closed) return;
+      switch (message.type) {
+        case "READY": timing("ready"); break;
+        case "AUDIO": if (message.base64Data) timing("first-output-pcm", true); break;
+        case "INTERRUPTION": timing("interruption"); break;
+        case "TRANSCRIPT": if (message.role === "user") timing("first-user-transcript", true); break;
+        case "TOOL": timing("tool"); break;
+        case "AGENT_STATUS": if (message.status === "idle" && measured.has("delegated")) timing("agent-idle"); break;
+      }
+      browser?.send(JSON.stringify(message));
     };
     const toUpstream = (message: unknown) => {
       if (upstream?.readyState === WebSocket.OPEN) upstream.send(JSON.stringify(message));
@@ -581,6 +597,7 @@ export default function plugin(bb: BbPluginApi) {
     }
 
     async function forwardToThread(text: string) {
+      timing("delegated", true);
       const { prefixMessages } = await settings.get();
       const question = (prefixMessages ? VOICE_PREFIX : "") + truncate(text, MAX_INSTRUCTION_CHARS);
       const session = live;
@@ -842,6 +859,7 @@ export default function plugin(bb: BbPluginApi) {
       }
       socket.onopen = () => {
         if (closed || socket !== upstream) return;
+        timing("upstream-open");
         if (live) return live.start();
         toUpstream({
           type: "session.update",
@@ -908,8 +926,10 @@ export default function plugin(bb: BbPluginApi) {
       if (!watchers.has(threadId)) watchers.set(threadId, new Set());
       watchers.get(threadId)!.add(turnEvents);
       const thread = await bb.sdk.threads.get({ threadId });
+      timing("thread-loaded");
       if (thread.status === "active" || thread.status === "starting") awaitingResult = true;
       if (await hasPendingInteraction(threadId)) blocked = true;
+      timing("interactions-loaded");
       startStatus = thread.status;
       const { output } = await bb.sdk.threads.output({ threadId });
       const current = await settings.get();
@@ -926,12 +946,14 @@ export default function plugin(bb: BbPluginApi) {
       endActiveSession = shutdown;
       if (current.connection === "live-first" && !current.openaiApiKey?.trim()) return switchToSubscription("Ключ Live не задан.");
       const connection = await resolveConnection();
+      timing("route-resolved");
       if (!closed) connect(connection, connection.protocol === "codex-live" ? current.codexLiveVoice : current.voice, connection.source.startsWith("plugin"));
     }
 
     return {
       onOpen(socket) {
         browser = socket;
+        timing("client-open");
         if (!/^thr_[a-z0-9]+$/u.test(threadId)) return fail(new Error("Missing or invalid threadId"));
         start().catch(fail);
       },
