@@ -131,6 +131,7 @@ class Harness(config: JSONObject?) {
         is CoreEvent.Ended -> mapOf("type" to "ended", "reason" to event.reason.wire)
         is CoreEvent.Transcript -> mapOf("type" to "transcript", "role" to event.role, "text" to event.text)
         is CoreEvent.State -> null
+        is CoreEvent.Extension -> mapOf("type" to "extension", "event" to plain(event.event))
     }
 
     private fun query(uri: URI): Map<String, String> = (uri.rawQuery ?: "").split("&").filter { it.isNotEmpty() }.associate {

@@ -192,6 +192,18 @@
    }
   },
   {
+   "expectEvents": [
+    {
+     "type": "extension",
+     "event": {
+      "type": "TOOL",
+      "name": "send_to_agent",
+      "detail": "fix the build"
+     }
+    }
+   ]
+  },
+  {
    "audio": "playing"
   },
   {

@@ -69,6 +69,7 @@ TRACES = {
         {"expect": {"phase": "listening"}},
         ev(4, {"type": "TOOL", "name": "send_to_agent", "detail": "fix the build"}),
         {"expect": {"phase": "thinking", "peerState": "working"}},
+        {"expectEvents": [{"type": "extension", "event": {"type": "TOOL", "name": "send_to_agent", "detail": "fix the build"}}]},
         {"audio": "playing"},
         {"expect": {"phase": "speaking", "peerState": "working"}},
         {"audio": "idle"},
@@ -487,6 +488,20 @@ TRACES = {
         {"socket": "close", "code": 4401},
         {"expect": {"phase": "needsPairing", "reason": "accessDenied", "retryable": False}},
     ], {"access": "paired"}),
+    "29-extension-events": ("TOOL and unknown optional events reach the shell unchanged; known events do not", [
+        *v1_listening(),
+        ev(2, {"type": "RESULT_MATERIALS", "materials": [{"kind": "link", "title": "Report"}]}),
+        ev(3, {"type": "TOOL", "name": "stop_agent"}),
+        ev(4, {"type": "TRANSCRIPT", "role": "user", "text": "hi"}),
+        {"server": {"type": "PING", "at": 1}},
+        ev(5, {"type": "AUDIO", "base64Data": "AAAA"}),
+        {"expectEvents": [
+            {"type": "extension", "event": {"type": "RESULT_MATERIALS", "materials": [{"kind": "link", "title": "Report"}]}},
+            {"type": "extension", "event": {"type": "TOOL", "name": "stop_agent"}},
+            {"type": "transcript", "role": "user", "text": "hi"},
+        ]},
+        {"expect": {"phase": "listening", "peerState": "idle"}},
+    ]),
 }
 
 

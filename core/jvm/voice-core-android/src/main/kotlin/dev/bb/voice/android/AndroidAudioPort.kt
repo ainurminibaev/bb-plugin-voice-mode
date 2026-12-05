@@ -29,11 +29,24 @@ fun interface MicSource {
     fun open(): InputStream
 }
 
+/**
+ * A copy of the model's speech for the shell (answer replay, test recordings).
+ * Called on the core thread in arrival order; keep it short.
+ */
+interface PlaybackTap {
+    /** One received frame: 16-bit mono PCM at the output rate, its pts if sent, and whether it is audible. */
+    fun received(pcm: ByteArray, pts: Long?, audible: Boolean)
+    /** Barge-in or route switch: frames received so far will not be played. */
+    fun interrupted()
+}
+
 class AndroidAudioPort @JvmOverloads constructor(
     context: Context,
     private val thread: CoreThread,
     /** Replaces the microphone for stand tests. Null in production. */
     private val fixture: MicSource? = null,
+    /** Receives the model's speech as it arrives. Null when the shell does not need it. */
+    private val tap: PlaybackTap? = null,
 ) : AudioPort {
     private val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)
     private val lock = Object()
@@ -198,7 +211,9 @@ class AndroidAudioPort @JvmOverloads constructor(
     override fun enqueue(base64Data: String, pts: Long?) {
         val s = session ?: return
         if (s.paused) return
-        val samples = Pcm.toFloat(Base64.decode(base64Data, Base64.DEFAULT))
+        val bytes = Base64.decode(base64Data, Base64.DEFAULT)
+        tap?.received(bytes, pts, audible(bytes))
+        val samples = Pcm.toFloat(bytes)
         synchronized(lock) {
             // An empty frame with pts marks a silent stretch the sender skipped.
             if (samples.isEmpty()) { if (pts != null) s.jitter.end(pts, s.clock) }
@@ -209,6 +224,17 @@ class AndroidAudioPort @JvmOverloads constructor(
     override fun interrupt() {
         val s = session ?: return
         synchronized(lock) { s.jitter.flush() }
+        tap?.interrupted()
+    }
+
+    /** Same threshold the car client used before the shared core: any sample above 220. */
+    private fun audible(pcm: ByteArray): Boolean {
+        var i = 1
+        while (i < pcm.size) {
+            if (Math.abs((pcm[i].toInt() shl 8) or (pcm[i - 1].toInt() and 0xff)) > 220) return true
+            i += 2
+        }
+        return false
     }
 
     override fun stop() {

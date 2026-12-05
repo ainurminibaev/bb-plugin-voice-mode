@@ -57,6 +57,11 @@ sealed class CoreEvent {
     data class Transcript(val role: String, val text: String) : CoreEvent()
     data class Error(val code: ErrorCode, val retryable: Boolean) : CoreEvent()
     data class Ended(val reason: EndReason) : CoreEvent()
+    /**
+     * A call event the core passes through for the shell: TOOL (with its detail) and any
+     * optional event this core does not know (e.g. RESULT_MATERIALS). The core keeps no meaning.
+     */
+    data class Extension(val type: String, val event: JSONObject) : CoreEvent()
 }
 
 fun interface CoreListener {
@@ -388,9 +393,12 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
                 val text = event.opt("text")
                 if ((role == "user" || role == "assistant") && text is String) emit(CoreEvent.Transcript(role as String, text))
             }
-            "TOOL" -> when (event.opt("name")) {
-                "send_to_agent" -> set { it.copy(peerState = PeerState.WORKING) }
-                "stop_agent" -> set { it.copy(peerState = PeerState.IDLE) }
+            "TOOL" -> {
+                when (event.opt("name")) {
+                    "send_to_agent" -> set { it.copy(peerState = PeerState.WORKING) }
+                    "stop_agent" -> set { it.copy(peerState = PeerState.IDLE) }
+                }
+                emit(CoreEvent.Extension("TOOL", event))
             }
             "AGENT_STATUS" -> {
                 val status = event.opt("status")
@@ -412,7 +420,12 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
                 emit(CoreEvent.Ended(if (transferred) EndReason.TRANSFERRED else EndReason.SERVER_ENDED))
                 return
             }
-            else -> return // Unknown optional event: skipped, cursor already advanced.
+            else -> {
+                // Unknown optional event: the cursor already advanced; the shell may use it.
+                val type = event.opt("type")
+                if (type is String) emit(CoreEvent.Extension(type, event))
+                return
+            }
         }
         derive(active)
     }

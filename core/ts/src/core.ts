@@ -29,7 +29,12 @@ export type CoreEvent =
   | { type: "state"; snapshot: Snapshot }
   | { type: "transcript"; role: "user" | "assistant"; text: string }
   | { type: "error"; code: ErrorCode; retryable: boolean }
-  | { type: "ended"; reason: EndReason };
+  | { type: "ended"; reason: EndReason }
+  /**
+   * A call event the core passes through for the shell: TOOL (with its detail) and any
+   * optional event this core does not know (e.g. RESULT_MATERIALS). The core keeps no meaning.
+   */
+  | { type: "extension"; event: Record<string, unknown> };
 
 export interface CoreConfig {
   /** https://host of the BB server. */
@@ -361,6 +366,7 @@ export class VoiceCore {
       case "TOOL":
         if (event.name === "send_to_agent") this.set({ peerState: "working" });
         else if (event.name === "stop_agent") this.set({ peerState: "idle" });
+        this.emit({ type: "extension", event });
         break;
       case "AGENT_STATUS":
         if (call.mode === "legacy" && typeof event.status === "string") this.set({ peerState: peerFromStatus(event.status) });
@@ -383,7 +389,9 @@ export class VoiceCore {
         return;
       }
       default:
-        return; // Unknown optional event: skipped, cursor already advanced.
+        // Unknown optional event: the cursor already advanced; the shell may use it.
+        if (typeof event.type === "string") this.emit({ type: "extension", event });
+        return;
     }
     this.derive(call);
   }

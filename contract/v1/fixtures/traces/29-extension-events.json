@@ -1,0 +1,205 @@
+{
+ "name": "TOOL and unknown optional events reach the shell unchanged; known events do not",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect",
+    "generation": 1,
+    "target": "thr_test1",
+    "callId": null
+   }
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expect": {
+    "protocol": "1.0",
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    }
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "protocol": "1.0",
+      "target": "thr_test1",
+      "transport": "buffered"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "expect": {
+    "callId": "call-1",
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000,
+     "badge": "Live 1.1"
+    }
+   }
+  },
+  {
+   "expectAudio": [
+    "start:24000/24000"
+   ]
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "reason": null
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "RESULT_MATERIALS",
+     "materials": [
+      {
+       "kind": "link",
+       "title": "Report"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "TOOL",
+     "name": "stop_agent"
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 4,
+    "event": {
+     "type": "TRANSCRIPT",
+     "role": "user",
+     "text": "hi"
+    }
+   }
+  },
+  {
+   "server": {
+    "type": "PING",
+    "at": 1
+   }
+  },
+  {
+   "server": {
+    "seq": 5,
+    "event": {
+     "type": "AUDIO",
+     "base64Data": "AAAA"
+    }
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "extension",
+     "event": {
+      "type": "RESULT_MATERIALS",
+      "materials": [
+       {
+        "kind": "link",
+        "title": "Report"
+       }
+      ]
+     }
+    },
+    {
+     "type": "extension",
+     "event": {
+      "type": "TOOL",
+      "name": "stop_agent"
+     }
+    },
+    {
+     "type": "transcript",
+     "role": "user",
+     "text": "hi"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "peerState": "idle"
+   }
+  }
+ ]
+}

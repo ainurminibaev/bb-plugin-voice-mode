@@ -123,7 +123,8 @@ Client timing, the same in both libraries:
 ## 5. Core API and states
 
 API: `snapshot()`, `subscribe(listener)`, `check(target)`, `pair(code)`, `unpair()`, `start(target)`, `setMuted(bool)`, `end()`.
-Events: `state(snapshot)`, `transcript(role, text)`, `error(code, retryable)`, `ended(reason)`.
+Events: `state(snapshot)`, `transcript(role, text)`, `error(code, retryable)`, `ended(reason)`, `extension(event)`.
+`extension` passes a call event through to the shell unchanged: every `TOOL` (with its `detail`) and every optional event the core does not know (for example `RESULT_MATERIALS`). The core gives it no meaning. Shells add their own features on it without changing the core.
 
 Snapshot: `generation, phase, reason, retryable, target, callId, profile, peerState, muted, protocol, serverVersion`.
 `generation` grows by one on every `start`. Socket and audio callbacks of an older generation are ignored.
