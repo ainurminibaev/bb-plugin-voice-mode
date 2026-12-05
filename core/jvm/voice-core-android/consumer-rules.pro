@@ -1,0 +1,2 @@
+-keep class dev.bb.voice.core.** { *; }
+-keep class dev.bb.voice.android.** { public *; }
