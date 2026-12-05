@@ -1,0 +1,124 @@
+{
+ "name": "No READY within connectDeadlineMs: retryable server error",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "advance": 19999
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "advance": 1
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "server",
+    "retryable": true
+   }
+  },
+  {
+   "expectClosed": [
+    1000
+   ]
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+{
+  "service": "bb-voice-mode",
+  "serverVersion": "0.3.0",
+  "protocols": [{ "major": 1, "minor": 0 }],
+  "features": ["callId", "resume.rotate", "resume.subject", "profile", "peer", "errorCodes", "endReasons", "transfer"],
+  "required": [],
+  "audio": { "format": "pcm16le", "channels": 1, "sampleRate": 24000 },
+  "resume": { "windowMs": 8000, "maxEvents": 512, "maxBytes": 1048576 },
+  "target": { "status": "ok", "profile": { "profileId": "demo-host", "revision": 3, "name": "Demo Host" } }
+}

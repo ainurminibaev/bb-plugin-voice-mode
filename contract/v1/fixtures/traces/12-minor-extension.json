@@ -1,0 +1,110 @@
+{
+ "name": "Server 1.7 with an extra major: the client uses 1.0 and skips unknown events",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.7-extra"
+   }
+  },
+  {
+   "expect": {
+    "protocol": "1.0",
+    "serverVersion": "0.9.0",
+    "profile": null
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "protocol": "1.0"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "TURN",
+     "state": "thinking"
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000,
+     "newField": 1
+    }
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "VIDEO",
+     "frame": "x"
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 4,
+    "event": {
+     "type": "TOOL",
+     "name": "send_to_agent",
+     "detail": "x"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "thinking"
+   }
+  }
+ ]
+}

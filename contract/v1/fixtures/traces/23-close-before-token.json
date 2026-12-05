@@ -1,0 +1,44 @@
+{
+ "name": "A drop before any resume token ends the call at once",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 1006
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "transportLost",
+    "retryable": true
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "transport": "buffered"
+     }
+    }
+   ]
+  },
+  {
+   "advance": 2000
+  },
+  {
+   "expectOpened": []
+  }
+ ]
+}

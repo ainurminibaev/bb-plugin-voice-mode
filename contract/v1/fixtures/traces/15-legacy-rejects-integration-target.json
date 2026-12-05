@@ -1,0 +1,26 @@
+{
+ "name": "Legacy cannot address integration targets",
+ "steps": [
+  {
+   "call": "start",
+   "target": "tgt_meeting_demo"
+  },
+  {
+   "http": {
+    "status": 404
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "unsupportedProtocol"
+   }
+  },
+  {
+   "expectOpened": []
+  }
+ ],
+ "config": {
+  "allowLegacy": true
+ }
+}

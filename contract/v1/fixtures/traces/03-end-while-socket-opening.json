@@ -1,0 +1,79 @@
+{
+ "name": "End after the socket opened but before READY",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "call": "end"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "END"
+    }
+   ]
+  },
+  {
+   "expectClosed": [
+    1000
+   ]
+  },
+  {
+   "expectAudio": []
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "expectAudio": []
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "ended"
+   }
+  }
+ ]
+}

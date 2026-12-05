@@ -1,0 +1,179 @@
+{
+ "name": "Legacy 0.2.9 adapter: wire, peer mapping, resume, error",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 404
+   }
+  },
+  {
+   "expect": {
+    "protocol": "legacy-0.2",
+    "callId": null,
+    "profile": null
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "threadId": "thr_test1",
+      "transport": "buffered",
+      "protocol": null,
+      "target": null
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "RESUME_TOKEN",
+    "token": "lt1"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "AGENT_STATUS",
+     "status": "active"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "thinking",
+    "peerState": "working"
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "AGENT_STATUS",
+     "status": "waiting for you"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "peerState": "waitingApproval"
+   }
+  },
+  {
+   "server": {
+    "seq": 4,
+    "event": {
+     "type": "PEER",
+     "state": "working"
+    }
+   }
+  },
+  {
+   "expect": {
+    "peerState": "waitingApproval"
+   }
+  },
+  {
+   "socket": "close",
+   "code": 1006
+  },
+  {
+   "advance": 120
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "threadId": "thr_test1",
+      "transport": "resume"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "expectSent": [
+    {
+     "token": "lt1",
+     "after": 4
+    }
+   ]
+  },
+  {
+   "server": {
+    "type": "RESUMED"
+   }
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "server": {
+    "type": "AGENT_STATUS",
+    "status": "idle"
+   }
+  },
+  {
+   "expect": {
+    "peerState": "idle"
+   }
+  },
+  {
+   "server": {
+    "seq": 5,
+    "event": {
+     "type": "ERROR",
+     "message": "Voice connection closed (1011)"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "server",
+    "retryable": true
+   }
+  }
+ ],
+ "config": {
+  "allowLegacy": true
+ }
+}

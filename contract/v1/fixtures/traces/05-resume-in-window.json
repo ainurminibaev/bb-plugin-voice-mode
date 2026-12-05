@@ -1,0 +1,281 @@
+{
+ "name": "Short drop: backlog, resume with rotated token, dedup",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect",
+    "generation": 1,
+    "target": "thr_test1",
+    "callId": null
+   }
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expect": {
+    "protocol": "1.0",
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    }
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "protocol": "1.0",
+      "target": "thr_test1",
+      "transport": "buffered"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "expect": {
+    "callId": "call-1",
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000,
+     "badge": "Live 1.1"
+    }
+   }
+  },
+  {
+   "expectAudio": [
+    "start:24000/24000"
+   ]
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "reason": null
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "AGENT_STATUS",
+     "status": "active"
+    }
+   }
+  },
+  {
+   "expect": {
+    "peerState": "idle",
+    "phase": "listening"
+   }
+  },
+  {
+   "socket": "close",
+   "code": 1006
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "resume"
+   }
+  },
+  {
+   "mic": {
+    "data": "M1",
+    "samples": 480
+   }
+  },
+  {
+   "mic": {
+    "data": "M2",
+    "samples": 480
+   }
+  },
+  {
+   "expectSent": []
+  },
+  {
+   "advance": 119
+  },
+  {
+   "expectOpened": []
+  },
+  {
+   "advance": 1
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "transport": "resume",
+      "protocol": "1.0",
+      "target": "thr_test1"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "RESUME",
+     "callId": "call-1",
+     "token": "t1",
+     "after": 2
+    }
+   ]
+  },
+  {
+   "server": {
+    "type": "RESUMED",
+    "token": "t2"
+   }
+  },
+  {
+   "expectSent": [
+    {
+     "type": "AUDIO",
+     "base64Data": "M1"
+    },
+    {
+     "type": "AUDIO",
+     "base64Data": "M2"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "reason": null
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "TOOL",
+     "name": "send_to_agent",
+     "detail": "dup"
+    }
+   }
+  },
+  {
+   "expect": {
+    "peerState": "idle"
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "TOOL",
+     "name": "send_to_agent",
+     "detail": "new"
+    }
+   }
+  },
+  {
+   "expect": {
+    "peerState": "working",
+    "phase": "thinking"
+   }
+  },
+  {
+   "socket": "close",
+   "code": 1006
+  },
+  {
+   "advance": 120
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "RESUME",
+     "callId": "call-1",
+     "token": "t2",
+     "after": 3
+    }
+   ]
+  },
+  {
+   "advance": 10000
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "transportLost",
+    "retryable": true
+   }
+  }
+ ]
+}

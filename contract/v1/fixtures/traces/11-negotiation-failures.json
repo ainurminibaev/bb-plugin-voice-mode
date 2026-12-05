@@ -1,0 +1,136 @@
+{
+ "name": "Capabilities outcomes that must not start audio or fall back to legacy",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 404
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "unsupportedProtocol",
+    "retryable": false
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 401
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "accessDenied"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 403
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "accessDenied"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": null
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "network",
+    "retryable": true
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 502
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "server",
+    "retryable": true
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-2.0"
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "unsupportedProtocol"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-required-unknown"
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "unsupportedProtocol"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-forbidden"
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "targetUnavailable",
+    "retryable": false
+   }
+  },
+  {
+   "expectOpened": []
+  },
+  {
+   "expectAudio": []
+  }
+ ]
+}

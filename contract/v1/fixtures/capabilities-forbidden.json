@@ -1,0 +1,1 @@
+{ "service": "bb-voice-mode", "serverVersion": "0.3.0", "protocols": [{ "major": 1, "minor": 0 }], "features": [], "required": [], "target": { "status": "forbidden" } }

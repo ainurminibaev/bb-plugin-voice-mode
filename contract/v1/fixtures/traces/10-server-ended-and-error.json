@@ -1,0 +1,220 @@
+{
+ "name": "Server end and server error",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect",
+    "generation": 1,
+    "target": "thr_test1",
+    "callId": null
+   }
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expect": {
+    "protocol": "1.0",
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    }
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "protocol": "1.0",
+      "target": "thr_test1",
+      "transport": "buffered"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "expect": {
+    "callId": "call-1",
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000,
+     "badge": "Live 1.1"
+    }
+   }
+  },
+  {
+   "expectAudio": [
+    "start:24000/24000"
+   ]
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "reason": null
+   }
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "ENDED",
+     "reason": "serverEnded"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "serverEnded"
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "ended",
+     "reason": "serverEnded"
+    }
+   ]
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-2",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t9",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "expect": {
+    "generation": 2,
+    "callId": "call-2"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "ERROR",
+     "code": "server",
+     "message": "upstream failed",
+     "retryable": false
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "server",
+    "retryable": false
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "error",
+     "code": "server",
+     "retryable": false
+    },
+    {
+     "type": "ended",
+     "reason": "error"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,58 @@
+{
+ "name": "check() without a call",
+ "steps": [
+  {
+   "call": "check",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "check"
+   }
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "checked",
+    "protocol": "1.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    }
+   }
+  },
+  {
+   "expectOpened": []
+  },
+  {
+   "expectAudio": []
+  },
+  {
+   "call": "check",
+   "target": "thr_test1"
+  },
+  {
+   "http": null
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "network",
+    "retryable": true
+   }
+  }
+ ]
+}

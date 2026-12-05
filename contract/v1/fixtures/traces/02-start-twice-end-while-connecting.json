@@ -1,0 +1,76 @@
+{
+ "name": "Repeated start, other target, end during capabilities",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "call": "start",
+   "target": "thr_other",
+   "throws": "callActive"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "target": "thr_test1",
+    "generation": 1
+   }
+  },
+  {
+   "call": "end"
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "ended"
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "ended",
+     "reason": "user"
+    }
+   ]
+  },
+  {
+   "expectAudio": []
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expectOpened": []
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "ended"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_other"
+  },
+  {
+   "expect": {
+    "generation": 2,
+    "target": "thr_other",
+    "phase": "checking"
+   }
+  }
+ ]
+}

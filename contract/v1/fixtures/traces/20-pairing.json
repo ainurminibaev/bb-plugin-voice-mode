@@ -1,0 +1,134 @@
+{
+ "name": "Device pairing on Android",
+ "steps": [
+  {
+   "expect": {
+    "phase": "needsPairing",
+    "reason": "unpaired"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "needsPairing"
+   }
+  },
+  {
+   "expectRequests": []
+  },
+  {
+   "call": "pair",
+   "code": "000000"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "pair"
+   }
+  },
+  {
+   "access": "fail"
+  },
+  {
+   "expect": {
+    "phase": "needsPairing",
+    "reason": "pairingFailed",
+    "retryable": true
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "error",
+     "code": "pairingFailed",
+     "retryable": true
+    }
+   ]
+  },
+  {
+   "call": "pair",
+   "code": "000001"
+  },
+  {
+   "access": "ok"
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "paired"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-forbidden"
+   }
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "targetUnavailable"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 4403
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "targetUnavailable"
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "access": "revoke"
+  },
+  {
+   "http": {
+    "status": 401
+   }
+  },
+  {
+   "expect": {
+    "phase": "needsPairing",
+    "reason": "accessDenied"
+   }
+  },
+  {
+   "call": "unpair"
+  },
+  {
+   "expect": {
+    "phase": "needsPairing",
+    "reason": "unpaired"
+   }
+  }
+ ],
+ "config": {
+  "access": "unpaired"
+ }
+}

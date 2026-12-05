@@ -16,6 +16,8 @@
     "skipLibCheck": true
   },
   "include": [
+    "core/ts/src",
+    "core/ts/test",
     "*.ts",
     "app.tsx",
     "test"

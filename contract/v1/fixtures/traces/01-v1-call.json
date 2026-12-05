@@ -1,0 +1,291 @@
+{
+ "name": "Full v1 call: states, audio, peer, end",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect",
+    "generation": 1,
+    "target": "thr_test1",
+    "callId": null
+   }
+  },
+  {
+   "expectRequests": [
+    "/api/v1/plugins/voice-mode/http/capabilities?target=thr_test1"
+   ]
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "expect": {
+    "protocol": "1.0",
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    }
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "protocol": "1.0",
+      "target": "thr_test1",
+      "transport": "buffered"
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "expect": {
+    "callId": "call-1",
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000,
+     "badge": "Live 1.1"
+    }
+   }
+  },
+  {
+   "expectAudio": [
+    "start:24000/24000"
+   ]
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "reason": null
+   }
+  },
+  {
+   "mic": {
+    "data": "AAAA",
+    "samples": 480
+   }
+  },
+  {
+   "expectSent": [
+    {
+     "type": "AUDIO",
+     "base64Data": "AAAA"
+    }
+   ]
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "AUDIO",
+     "base64Data": "BBBB",
+     "pts": 480
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "AUDIO",
+     "base64Data": "",
+     "pts": 960
+    }
+   }
+  },
+  {
+   "expectAudio": [
+    "enqueue:BBBB@480",
+    "enqueue:@960"
+   ]
+  },
+  {
+   "audio": "playing"
+  },
+  {
+   "expect": {
+    "phase": "speaking"
+   }
+  },
+  {
+   "audio": "idle"
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "server": {
+    "seq": 4,
+    "event": {
+     "type": "TOOL",
+     "name": "send_to_agent",
+     "detail": "fix the build"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "thinking",
+    "peerState": "working"
+   }
+  },
+  {
+   "audio": "playing"
+  },
+  {
+   "expect": {
+    "phase": "speaking",
+    "peerState": "working"
+   }
+  },
+  {
+   "audio": "idle"
+  },
+  {
+   "expect": {
+    "phase": "thinking"
+   }
+  },
+  {
+   "server": {
+    "seq": 5,
+    "event": {
+     "type": "PEER",
+     "state": "waitingApproval",
+     "status": "waiting for you"
+    }
+   }
+  },
+  {
+   "expect": {
+    "phase": "listening",
+    "peerState": "waitingApproval"
+   }
+  },
+  {
+   "server": {
+    "seq": 6,
+    "event": {
+     "type": "TRANSCRIPT",
+     "role": "assistant",
+     "text": "Done"
+    }
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "transcript",
+     "role": "assistant",
+     "text": "Done"
+    }
+   ]
+  },
+  {
+   "call": "end"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "END"
+    }
+   ]
+  },
+  {
+   "expectClosed": [
+    1000
+   ]
+  },
+  {
+   "expectAudio": [
+    "stop"
+   ]
+  },
+  {
+   "expect": {
+    "phase": "available",
+    "reason": "ended",
+    "callId": "call-1"
+   }
+  },
+  {
+   "expectEvents": [
+    {
+     "type": "ended",
+     "reason": "user"
+    }
+   ]
+  },
+  {
+   "call": "end"
+  },
+  {
+   "expectEvents": []
+  },
+  {
+   "expectSent": []
+  }
+ ]
+}

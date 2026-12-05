@@ -1,0 +1,76 @@
+{
+ "name": "Server close codes map to errors",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 4403
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "targetUnavailable",
+    "retryable": false
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 4401
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "accessDenied",
+    "retryable": false
+   }
+  },
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 4426
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "unsupportedProtocol"
+   }
+  }
+ ]
+}

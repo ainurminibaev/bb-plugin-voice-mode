@@ -1,0 +1,1 @@
+{ "service": "bb-voice-mode", "serverVersion": "1.4.0", "protocols": [{ "major": 1, "minor": 4 }], "features": ["e2ee"], "required": ["e2ee"] }

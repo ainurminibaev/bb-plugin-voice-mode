@@ -1,0 +1,8 @@
+{
+  "service": "bb-voice-mode",
+  "serverVersion": "0.9.0",
+  "protocols": [{ "major": 1, "minor": 7 }, { "major": 2, "minor": 0 }],
+  "features": ["callId", "resume.rotate", "turns", "video"],
+  "required": ["callId"],
+  "target": { "status": "ok", "profile": null }
+}

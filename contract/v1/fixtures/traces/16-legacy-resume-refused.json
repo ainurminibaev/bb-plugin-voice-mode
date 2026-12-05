@@ -1,0 +1,90 @@
+{
+ "name": "Legacy server closes the resume with 1008",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "http": {
+    "status": 404
+   }
+  },
+  {
+   "expect": {
+    "protocol": "legacy-0.2",
+    "callId": null,
+    "profile": null
+   }
+  },
+  {
+   "expectOpened": [
+    {
+     "query": {
+      "threadId": "thr_test1",
+      "transport": "buffered",
+      "protocol": null,
+      "target": null
+     }
+    }
+   ]
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "RESUME_TOKEN",
+    "token": "lt1"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "socket": "close",
+   "code": 1006
+  },
+  {
+   "advance": 120
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "socket": "close",
+   "code": 1008
+  },
+  {
+   "expect": {
+    "phase": "error",
+    "reason": "resumeExpired"
+   }
+  }
+ ],
+ "config": {
+  "allowLegacy": true
+ }
+}
