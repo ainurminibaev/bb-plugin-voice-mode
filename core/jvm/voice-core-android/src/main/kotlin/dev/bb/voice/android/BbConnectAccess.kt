@@ -26,7 +26,7 @@ class BbConnectAccess @JvmOverloads constructor(
     private val serverUrl: String,
     private val deviceName: String,
     private val apexUrl: String = "https://getbb.app",
-    private val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build(),
+    private val client: OkHttpClient = OkHttpTransport.defaultClient(),
 ) : AccessPort, BbCredentials {
     private val host = serverUrl.removePrefix("https://").removeSuffix("/")
     private val apexHost = apexUrl.removePrefix("https://").removeSuffix("/")
@@ -82,7 +82,13 @@ class BbConnectAccess @JvmOverloads constructor(
             val request = Request.Builder().url("$serverUrl/api/connect/desktop-session")
                 .header("x-bb-connect-machine", device)
                 .post(ByteArray(0).toRequestBody(null)).build()
-            client.newCall(request).execute().use { response ->
+            // A slow network may time out once; desktop-session is safe to repeat (redeem never is).
+            val opened = try {
+                client.newCall(request).execute()
+            } catch (e: java.io.InterruptedIOException) {
+                client.newCall(request).execute()
+            }
+            opened.use { response ->
                 if (response.code == 401 || response.code == 403) {
                     paired = false
                     secrets.edit().clear().commit()

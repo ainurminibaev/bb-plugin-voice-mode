@@ -11,6 +11,10 @@ export const RESUME_DEADLINE_MS = 7500;
 export const MIC_BACKLOG_MS = 2000;
 /** From start to READY with audio ready; past it the call fails as a retryable server error. */
 export const CONNECT_DEADLINE_MS = 20000;
+/** earlyMic: speech captured before READY, kept at most this long and sent after READY. */
+export const EARLY_MIC_MS = 20000;
+/** earlyMic starts audio before READY at the contract's fixed rate. */
+export const CONTRACT_HZ = 24000;
 
 export const CLOSE = { accessDenied: 4401, forbidden: 4403, resumeRejected: 4410, unsupported: 4426 } as const;
 

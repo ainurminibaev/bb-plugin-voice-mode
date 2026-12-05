@@ -117,6 +117,8 @@ Client timing, the same in both libraries:
 - While detached, mic frames queue up to `micBacklogMs` = 2000 ms of audio. The oldest frames go first. The queue is sent in order after `RESUMED`. `CLIENT_READY` requested while detached is sent after `RESUMED`.
 - A mic frame that a live socket refuses (send buffer full) is dropped, never queued: old speech must not reach the model after a later drop.
 - From `start` until READY with the audio port ready, the call has `connectDeadlineMs` = 20000 ms; past it → `error(server, retryable=true)`.
+  A shell may raise it (the car uses 60000 ms: some networks take ~12 s per request to BB).
+- `earlyMic` (off by default): audio starts with the call at 24000/24000 Hz, before READY, so people can talk at once. Mic frames before the first READY are kept, newest `earlyMicMs` = 20000 ms. `CLIENT_READY` waits for READY; then it goes first and the kept frames follow in order. Later READY frames (route switch) send nothing again. Trace 30.
 - A frame with `seq ≤ last` is dropped as a duplicate. A gap (`seq > last+1`) is treated as a transport drop: the client closes the socket and resumes from `last`.
 - Close `1000` or `1008`, or no resume token yet → no resume. The call is lost at once.
 

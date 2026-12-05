@@ -75,6 +75,15 @@ class CoreConfig @JvmOverloads constructor(
     /** Allow the 0.2.9 path when capabilities is missing (404). */
     @JvmField val allowLegacy: Boolean = false,
     @JvmField val micBacklogMs: Long = Protocol.MIC_BACKLOG_MS,
+    /**
+     * Start audio with the call instead of at READY, so the person can speak right away; speech before
+     * READY is kept (newest earlyMicMs) and sent right after CLIENT_READY. For shells where people
+     * talk as soon as they press the button (the car).
+     */
+    @JvmField val earlyMic: Boolean = false,
+    @JvmField val earlyMicMs: Long = Protocol.EARLY_MIC_MS,
+    /** Start → READY with audio ready; slow networks (12 s per request) need more than the default. */
+    @JvmField val connectDeadlineMs: Long = Protocol.CONNECT_DEADLINE_MS,
 )
 
 class CallActiveException : IllegalStateException("callActive") {
@@ -97,6 +106,9 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
         var pendingReady = false
         val backlog = ArrayDeque<Pair<String, Int>>()
         var backlogSamples = 0L
+        /** earlyMic: speech before the first READY. */
+        val preroll = ArrayDeque<Pair<String, Int>>()
+        var prerollSamples = 0L
         var inputHz = 24000
         var ready = false
         var audioStarted = false
@@ -189,10 +201,15 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
             it.copy(generation = created.generation, phase = Phase.CHECKING, reason = "connect", retryable = false, target = target,
                 callId = null, profile = null, peerState = PeerState.IDLE, protocol = null, serverVersion = null)
         }
-        created.connectDeadline = ports.clock.schedule(Protocol.CONNECT_DEADLINE_MS, Runnable {
+        created.connectDeadline = ports.clock.schedule(config.connectDeadlineMs, Runnable {
             created.connectDeadline = null
             if (call === created && !created.ended) fail(ErrorCode.SERVER, true)
         })
+        if (config.earlyMic) {
+            created.audioStarted = true
+            ports.audio.start(Protocol.CONTRACT_HZ, Protocol.CONTRACT_HZ, sink(created))
+            if (call !== created) return
+        }
         ports.http.getJson(capabilitiesUrl(target), HttpCallback { result ->
             if (current != op || call !== created) return@HttpCallback
             when (val outcome = Negotiation.negotiate(result, config.allowLegacy)) {
@@ -343,6 +360,14 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
     private fun send(active: Call, message: JSONObject, samples: Int = 0) {
         val socket = active.socket
         val type = message.opt("type")
+        if (!active.ready && type == "AUDIO") {
+            // earlyMic: keep the newest earlyMicMs of speech until READY.
+            active.preroll.addLast(message.toString() to samples)
+            active.prerollSamples += samples
+            val limit = Math.round(config.earlyMicMs.toDouble() * Protocol.CONTRACT_HZ / 1000.0)
+            while (active.preroll.isNotEmpty() && active.prerollSamples > limit) active.prerollSamples -= active.preroll.removeFirst().second
+            return
+        }
         if (active.connected && socket != null) {
             if (socket.send(message.toString())) return
             // Refused on a live socket (send buffer full): stale speech is dropped, never replayed later.
@@ -365,12 +390,19 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
     private fun event(active: Call, event: JSONObject) {
         when (event.opt("type")) {
             "READY" -> {
+                val first = !active.ready
                 active.ready = true
                 (event.opt("inputHz") as? Number)?.let { active.inputHz = it.toInt() }
                 if (!active.audioStarted) {
                     active.audioStarted = true
                     val outputHz = (event.opt("outputHz") as? Number)?.toInt() ?: 24000
                     ports.audio.start(active.inputHz, outputHz, sink(active))
+                    if (call !== active) return
+                } else if (first && active.audioReady) {
+                    // earlyMic: audio was ready before READY; now the server may hear it, oldest first.
+                    send(active, JSONObject().put("type", "CLIENT_READY"))
+                    while (active.preroll.isNotEmpty()) active.socket?.send(active.preroll.removeFirst().first)
+                    active.prerollSamples = 0
                 }
             }
             "AUDIO" -> {
@@ -436,7 +468,8 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
             override fun ready() {
                 if (!live()) return
                 active.audioReady = true
-                send(active, JSONObject().put("type", "CLIENT_READY"))
+                // Before READY (earlyMic) the server is not listening yet: READY sends it.
+                if (active.ready) send(active, JSONObject().put("type", "CLIENT_READY"))
                 derive(active)
             }
 
@@ -509,6 +542,8 @@ class VoiceCore(private val ports: CorePorts, private val config: CoreConfig) {
         active.deadline = null
         active.connectDeadline = null
         active.backlog.clear()
+        active.preroll.clear()
+        active.prerollSamples = 0
         val socket = active.socket
         active.socket = null
         active.connected = false

@@ -10,7 +10,7 @@ const FIXTURES = join(__dirname, "../../../contract/v1/fixtures");
 const BASE = "https://bb.test";
 
 type Step = Record<string, any>;
-type Trace = { name: string; config?: { allowLegacy?: boolean; access?: AccessStatus; micBacklogMs?: number }; steps: Step[] };
+type Trace = { name: string; config?: { allowLegacy?: boolean; access?: AccessStatus; micBacklogMs?: number; earlyMic?: boolean; earlyMicMs?: number; connectDeadlineMs?: number }; steps: Step[] };
 
 class Harness {
   now = 0;
@@ -91,7 +91,7 @@ class Harness {
         },
       },
     };
-    this.core = new VoiceCore(ports, { baseUrl: BASE, runtime: "ts", allowLegacy: trace.config?.allowLegacy, micBacklogMs: trace.config?.micBacklogMs });
+    this.core = new VoiceCore(ports, { baseUrl: BASE, runtime: "ts", allowLegacy: trace.config?.allowLegacy, micBacklogMs: trace.config?.micBacklogMs, earlyMic: trace.config?.earlyMic, earlyMicMs: trace.config?.earlyMicMs, connectDeadlineMs: trace.config?.connectDeadlineMs });
     this.core.subscribe(event => this.events.push(event));
   }
 

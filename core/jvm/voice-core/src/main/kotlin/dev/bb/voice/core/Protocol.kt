@@ -16,6 +16,10 @@ object Protocol {
     const val MIC_BACKLOG_MS = 2000L
     /** From start to READY with audio ready; past it the call fails as a retryable server error. */
     const val CONNECT_DEADLINE_MS = 20000L
+    /** earlyMic: newest speech kept before READY. */
+    const val EARLY_MIC_MS = 20000L
+    /** Rate the client opens audio at before READY says otherwise. */
+    const val CONTRACT_HZ = 24000
 
     const val CLOSE_ACCESS_DENIED = 4401
     const val CLOSE_FORBIDDEN = 4403

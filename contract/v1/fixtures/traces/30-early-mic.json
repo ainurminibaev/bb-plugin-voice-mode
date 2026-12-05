@@ -1,0 +1,189 @@
+{
+ "name": "earlyMic: audio starts with the call; speech before READY is kept and sent after CLIENT_READY",
+ "steps": [
+  {
+   "call": "start",
+   "target": "thr_test1"
+  },
+  {
+   "expectAudio": [
+    "start:24000/24000"
+   ]
+  },
+  {
+   "audio": "ready"
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "mic": {
+    "data": "E1",
+    "samples": 480
+   }
+  },
+  {
+   "mic": {
+    "data": "E2",
+    "samples": 480
+   }
+  },
+  {
+   "http": {
+    "status": 200,
+    "bodyRef": "capabilities-1.0"
+   }
+  },
+  {
+   "socket": "open"
+  },
+  {
+   "server": {
+    "type": "HELLO",
+    "callId": "call-1",
+    "protocol": {
+     "major": 1,
+     "minor": 0
+    },
+    "serverVersion": "0.3.0",
+    "profile": {
+     "profileId": "demo-host",
+     "revision": 3,
+     "name": "Demo Host"
+    },
+    "audio": {
+     "inputHz": 24000,
+     "outputHz": 24000
+    },
+    "resume": {
+     "token": "t1",
+     "windowMs": 8000
+    }
+   }
+  },
+  {
+   "mic": {
+    "data": "E3",
+    "samples": 480
+   }
+  },
+  {
+   "mic": {
+    "data": "E4",
+    "samples": 480
+   }
+  },
+  {
+   "expectSent": []
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "expect": {
+    "phase": "checking",
+    "reason": "connect"
+   }
+  },
+  {
+   "server": {
+    "seq": 1,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "expectAudio": []
+  },
+  {
+   "expectSent": [
+    {
+     "type": "CLIENT_READY"
+    },
+    {
+     "type": "AUDIO",
+     "base64Data": "E2"
+    },
+    {
+     "type": "AUDIO",
+     "base64Data": "E3"
+    },
+    {
+     "type": "AUDIO",
+     "base64Data": "E4"
+    }
+   ]
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  },
+  {
+   "mic": {
+    "data": "E5",
+    "samples": 480
+   }
+  },
+  {
+   "expectSent": [
+    {
+     "type": "AUDIO",
+     "base64Data": "E5"
+    }
+   ]
+  },
+  {
+   "server": {
+    "seq": 2,
+    "event": {
+     "type": "ROUTE",
+     "message": "Switching",
+     "switching": true
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 3,
+    "event": {
+     "type": "READY",
+     "inputHz": 24000,
+     "outputHz": 24000
+    }
+   }
+  },
+  {
+   "server": {
+    "seq": 4,
+    "event": {
+     "type": "ROUTE",
+     "message": "Connected",
+     "switching": false
+    }
+   }
+  },
+  {
+   "expectSent": []
+  },
+  {
+   "advance": 30000
+  },
+  {
+   "expect": {
+    "phase": "listening"
+   }
+  }
+ ],
+ "config": {
+  "earlyMic": true,
+  "earlyMicMs": 60,
+  "connectDeadlineMs": 60000
+ }
+}

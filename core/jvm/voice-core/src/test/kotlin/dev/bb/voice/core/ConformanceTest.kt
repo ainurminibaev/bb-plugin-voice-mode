@@ -109,7 +109,10 @@ class Harness(config: JSONObject?) {
             },
         )
         val backlog = config?.optLong("micBacklogMs", Protocol.MIC_BACKLOG_MS) ?: Protocol.MIC_BACKLOG_MS
-        core = VoiceCore(ports, CoreConfig(BASE, allowLegacy = config?.optBoolean("allowLegacy") == true, micBacklogMs = backlog))
+        core = VoiceCore(ports, CoreConfig(BASE, allowLegacy = config?.optBoolean("allowLegacy") == true, micBacklogMs = backlog,
+            earlyMic = config?.optBoolean("earlyMic") == true,
+            earlyMicMs = config?.optLong("earlyMicMs", Protocol.EARLY_MIC_MS) ?: Protocol.EARLY_MIC_MS,
+            connectDeadlineMs = config?.optLong("connectDeadlineMs", Protocol.CONNECT_DEADLINE_MS) ?: Protocol.CONNECT_DEADLINE_MS))
         core.subscribe(CoreListener { events.add(it) })
     }
 

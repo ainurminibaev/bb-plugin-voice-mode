@@ -3,7 +3,7 @@
 // contract/v1/fixtures pins the behaviour both must share.
 import type { AudioFailure, AudioSink, CorePorts, CoreSocket, Handle, HttpResult } from "./ports";
 import {
-  CLOSE, CONNECT_DEADLINE_MS, CORE_VERSION, MIC_BACKLOG_MS, PROTOCOL, RESUME_DEADLINE_MS,
+  CLOSE, CONNECT_DEADLINE_MS, CONTRACT_HZ, CORE_VERSION, EARLY_MIC_MS, MIC_BACKLOG_MS, PROTOCOL, RESUME_DEADLINE_MS,
   errorCode, negotiate, parseProfile, peerFromStatus, retryDelay,
   type EndReason, type ErrorCode, type Negotiated, type Profile,
 } from "./protocol";
@@ -44,6 +44,15 @@ export interface CoreConfig {
   /** Allow the 0.2.9 path when capabilities is missing (404). */
   allowLegacy?: boolean;
   micBacklogMs?: number;
+  /**
+   * Start audio with the call instead of at READY, so the user can talk at once. Speech before
+   * READY is kept (newest earlyMicMs) and sent right after CLIENT_READY. For shells where people
+   * speak right after the tap (the car); off by default.
+   */
+  earlyMic?: boolean;
+  earlyMicMs?: number;
+  /** From start to READY with audio ready. Slow networks (the car) need more than the default. */
+  connectDeadlineMs?: number;
 }
 
 export class CoreError extends Error {
@@ -69,6 +78,9 @@ type Call = {
   pendingReady: boolean;
   backlog: Array<{ wire: string; samples: number }>;
   backlogSamples: number;
+  /** earlyMic: speech before the first READY. */
+  preroll: Array<{ wire: string; samples: number }>;
+  prerollSamples: number;
   inputHz: number;
   ready: boolean;
   audioStarted: boolean;
@@ -159,7 +171,7 @@ export class VoiceCore {
     const op = ++this.op;
     const call: Call = {
       generation: this.snap.generation + 1, target, mode: "v1", socket: null, token: null, lastSeq: 0, attempt: 0,
-      retry: null, deadline: null, connectDeadline: null, connected: false, detached: false, pendingReady: false, backlog: [], backlogSamples: 0,
+      preroll: [], prerollSamples: 0, retry: null, deadline: null, connectDeadline: null, connected: false, detached: false, pendingReady: false, backlog: [], backlogSamples: 0,
       inputHz: 24000, ready: false, audioStarted: false, audioReady: false, playing: false, routeSwitching: false, ended: false,
     };
     this.call = call;
@@ -170,7 +182,13 @@ export class VoiceCore {
     call.connectDeadline = this.ports.clock.setTimeout(() => {
       call.connectDeadline = null;
       if (this.call === call && !call.ended) this.fail("server", true);
-    }, CONNECT_DEADLINE_MS);
+    }, this.config.connectDeadlineMs ?? CONNECT_DEADLINE_MS);
+    if (this.config.earlyMic) {
+      call.audioStarted = true;
+      this.ports.audio.start({ inputHz: CONTRACT_HZ, outputHz: CONTRACT_HZ }, this.sink(call));
+      // A synchronous mic failure already ended the call.
+      if (this.call !== call) return;
+    }
     this.ports.http.getJson(this.capabilitiesUrl(target), result => {
       if (op !== this.op || this.call !== call) return;
       const outcome = this.outcome(result);
@@ -312,6 +330,14 @@ export class VoiceCore {
   }
 
   private send(call: Call, message: Record<string, unknown>, samples = 0): void {
+    if (!call.ready && message.type === "AUDIO") {
+      // earlyMic: keep the newest earlyMicMs of speech until READY.
+      call.preroll.push({ wire: JSON.stringify(message), samples });
+      call.prerollSamples += samples;
+      const limit = Math.round((this.config.earlyMicMs ?? EARLY_MIC_MS) * CONTRACT_HZ / 1000);
+      while (call.preroll.length && call.prerollSamples > limit) call.prerollSamples -= call.preroll.shift()!.samples;
+      return;
+    }
     if (call.connected && call.socket) {
       if (call.socket.send(JSON.stringify(message))) return;
       // Refused on a live socket (send buffer full): stale speech is dropped, never replayed later.
@@ -334,11 +360,17 @@ export class VoiceCore {
   private event(call: Call, event: Record<string, unknown>): void {
     switch (event.type) {
       case "READY": {
+        const first = !call.ready;
         call.ready = true;
         if (typeof event.inputHz === "number") call.inputHz = event.inputHz;
         if (!call.audioStarted) {
           call.audioStarted = true;
           this.ports.audio.start({ inputHz: call.inputHz, outputHz: typeof event.outputHz === "number" ? event.outputHz : 24000 }, this.sink(call));
+        } else if (first && call.audioReady) {
+          // earlyMic: audio was ready before READY; now the server may hear it, oldest first.
+          this.send(call, { type: "CLIENT_READY" });
+          for (const item of call.preroll.splice(0)) call.socket?.send(item.wire);
+          call.prerollSamples = 0;
         }
         break;
       }
@@ -402,7 +434,8 @@ export class VoiceCore {
       ready: () => {
         if (!live()) return;
         call.audioReady = true;
-        this.send(call, { type: "CLIENT_READY" });
+        // Before READY (earlyMic) the server is not listening yet: READY sends it.
+        if (call.ready) this.send(call, { type: "CLIENT_READY" });
         this.derive(call);
       },
       mic: (base64Data, samples) => {
@@ -459,6 +492,7 @@ export class VoiceCore {
     this.clear(call.connectDeadline);
     call.retry = call.deadline = call.connectDeadline = null;
     call.backlog.length = 0;
+    call.preroll.length = 0;
     const socket = call.socket;
     call.socket = null;
     call.connected = false;

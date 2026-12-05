@@ -33,10 +33,20 @@ class BbAccessRevoked : IOException("BB access revoked")
 class OkHttpTransport @JvmOverloads constructor(
     private val thread: CoreThread,
     private val credentials: BbCredentials,
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .followRedirects(false).followSslRedirects(false)
-        .connectTimeout(10, TimeUnit.SECONDS).pingInterval(15, TimeUnit.SECONDS).build(),
+    private val client: OkHttpClient = defaultClient(),
 ) : Http, SocketFactory {
+    companion object {
+        /**
+         * Some networks reach BB in ~12 s per request (a slow CDN path), so every step gets 45 s;
+         * pings 25 s apart so a slow pong is not taken for a dead socket. The core's connect deadline
+         * bounds the whole start.
+         */
+        @JvmStatic fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .followRedirects(false).followSslRedirects(false)
+            .connectTimeout(45, TimeUnit.SECONDS).readTimeout(45, TimeUnit.SECONDS).writeTimeout(45, TimeUnit.SECONDS)
+            .pingInterval(25, TimeUnit.SECONDS).build()
+    }
+
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "bb-voice-credentials") }
     /** Headers of the last session open, reused for resume so the BB subject stays the same. */
     @Volatile private var sessionHeaders: Map<String, String>? = null
