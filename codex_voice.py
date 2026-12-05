@@ -328,7 +328,9 @@ async def run():
             await rpc("thread/realtime/start", {"threadId": tid, "model": MODEL, "version": "v3",
                 "outputModality": "audio", "transport": {"type": "webrtc", "sdp": pc.localDescription.sdp},
                 "voice": cfg["audio"]["output"]["voice"], "prompt": cfg["instructions"], "includeStartupContext": False,
-                "clientManagedHandoffs": True, "realtimeStartInstructions": "BB owns all delegated work. Do not act or use tools."})
+                "clientManagedHandoffs": True, "realtimeStartInstructions": "BB owns all delegated work. Do not act or use tools.",
+                # Protocol v1 profiles: v3 ignores `prompt` as identity; a developer item in the first history sets it.
+                **({"initialItems": [{"role": "developer", "text": cfg["persona"]}]} if isinstance(cfg.get("persona"), str) and cfg["persona"] else {})})
             spawn(incoming())
             await done.wait()
         finally:

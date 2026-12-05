@@ -20,9 +20,12 @@
 // they say.
 import { LIVE_VOICES, REALTIME_VOICES, LANGUAGES, languageInstruction, speechLanguage, type SpeechLanguage } from "./live-voices";
 import { resumableCalls } from "./resume";
+import { capabilities, v1Calls, type CallOptions } from "./v1";
+import { ADDRESS_FORMS, addressInstruction, parseProfiles, resolveTarget } from "./profiles";
+import { identityReader } from "./identity";
 import { CodexVoiceSocket } from "./codex-voice-socket";
 import { LiveSession, LIVE_URL } from "./live-session";
-import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import type { BbPluginApi, ExperimentalPluginWebSocketHandlers } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
 const PLUGIN_ID = "voice-mode";
@@ -214,6 +217,15 @@ function needsConfiguration(message: string): Error {
   return Object.assign(new Error(message), { name: "NeedsConfigurationError" });
 }
 
+// The slice of agent-roster's roster_list this plugin reads.
+const RosterList = z.object({
+  roles: z.array(z.object({
+    name: z.string(),
+    responsibility: z.string().optional(),
+    active: z.object({ kind: z.string(), threadId: z.string().optional() }).passthrough().nullable().optional(),
+  }).passthrough()),
+}).passthrough();
+
 export default function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define({
     connection: {
@@ -274,6 +286,25 @@ export default function plugin(bb: BbPluginApi) {
         "verbatim (default): your words as transcribed, filler and mishearings included. rewritten: the voice model writes the request as a clean instruction, which can drift from what you said. Applies to the next voice chat.",
       options: ["verbatim", "rewritten"],
       default: "verbatim",
+    },
+    userName: {
+      type: "string",
+      label: "What should I call you?",
+      description: "Optional. When set, the voice may address you by this name. Applies to the next call.",
+      default: "",
+    },
+    addressForm: {
+      type: "select",
+      label: "Form of address",
+      description: "formal (default): the voice says «вы». informal: «ты». Applies to the next call.",
+      options: [...ADDRESS_FORMS],
+      default: "formal",
+    },
+    profiles: {
+      type: "string",
+      label: "Voice profiles (protocol v1)",
+      description: "JSON list of personas for v1 clients: profileId, revision, name, instruction, optional language and voices {live, realtime}, threads and integrations. Legacy clients ignore it. Applies to the next call.",
+      default: "",
     },
     prefixMessages: {
       type: "boolean",
@@ -367,8 +398,54 @@ export default function plugin(bb: BbPluginApi) {
     return { protocol: "openai-realtime", url: url.toString(), headers: { authorization: `Bearer ${key}` }, model, source: "api-key" };
   }
 
-  bb.http.experimental_websocket("/session", resumableCalls(({ url }) => {
-    const threadId = url.searchParams.get("threadId") ?? "";
+  // Identity of the target thread, read from BB. Optional sources fail quietly.
+  const identity = identityReader({
+    async thread(threadId, signal) {
+      const thread = await bb.sdk.threads.get({ threadId, signal });
+      return { projectId: thread.projectId ?? null, environmentId: thread.environmentId ?? null };
+    },
+    async project(projectId, signal) {
+      return (await bb.sdk.projects.get({ projectId, signal })).name ?? null;
+    },
+    async file(projectId, environmentId, path, signal) {
+      const file = await bb.sdk.projects.fileContent(environmentId ? { projectId, path, signal, environmentId } : { projectId, path, signal });
+      if (file.contentEncoding !== "utf8" || file.sizeBytes > 256 * 1024) return null;
+      return file.content;
+    },
+    async agent(threadId, signal) {
+      const methods = await bb.sdk.plugins.experimental_discoverRpc({ method: "roster_list" });
+      const roster = methods.find(m => m.method === "roster_list");
+      if (!roster) return null;
+      const result = await bb.sdk.plugins.callRpc({ pluginId: roster.pluginId, method: "roster_list", input: null, outputSchema: RosterList, signal });
+      const role = result.roles.find(r => r.active?.kind === "thread" && r.active.threadId === threadId);
+      return role ? { name: role.name, responsibility: role.responsibility } : null;
+    },
+    async firstTask(threadId, signal) {
+      const history = await bb.sdk.threads.promptHistory({ threadId, limit: "500", signal });
+      const first = [...history].sort((a, b) => a.createdAt - b.createdAt)[0];
+      const text = first?.input.map(part => (part.type === "text" ? part.text : "")).join("\n").trim();
+      return text || null;
+    },
+  }, message => bb.log.info(message));
+
+  async function profiles() {
+    return parseProfiles((await settings.get()).profiles, message => bb.log.warn(message));
+  }
+  // Read on every v1 request so a settings change applies to the next call.
+  bb.http.route("GET", "/capabilities", async c => {
+    const target = c.req.query("target");
+    const resolved = target ? resolveTarget(target, await profiles()) : null;
+    // Clients ask this right before the call: warm the identity cache without waiting.
+    if (resolved?.status === "ok") {
+      const language = speechLanguage(resolved.profile?.language ?? (await settings.get()).speechLanguage);
+      void identity(resolved.threadId, language).catch(() => {});
+    }
+    return c.json(capabilities(resolved));
+  });
+
+  const startCall = ({ url }: { url: URL }, options?: CallOptions): ExperimentalPluginWebSocketHandlers => {
+    const threadId = options?.threadId ?? url.searchParams.get("threadId") ?? "";
+    const profile = options?.profile ?? null;
     let upstream: WebSocket | CodexVoiceSocket | null = null;
     let browser: { send(data: string): void; close(code?: number, reason?: string): void } | null = null;
     let closed = false;
@@ -377,6 +454,10 @@ export default function plugin(bb: BbPluginApi) {
     let preferLive = false;
     let fallback = false;
     let language: SpeechLanguage = "ru";
+    // Name and form of address from the user's settings; empty by default.
+    let addressing = "";
+    // Who the voice speaks as, from the target thread; empty when BB knows nothing.
+    let identityBlock = "";
     let voiceForCall = "marin";
     let routeTimer: ReturnType<typeof setTimeout> | undefined;
     let badge: "Live 1.1" | "Live" | "R2.1" | undefined;
@@ -855,7 +936,7 @@ export default function plugin(bb: BbPluginApi) {
             if (unavailable) liveUnavailable(error);
             else fail(error);
           },
-        }, voice, language === "ru" ? `Поприветствуй пользователя по-русски: «${greeting}» Затем слушай.` : language === "auto" ? "" : `Greet the caller briefly in ${LANGUAGES[language]}, then listen.`, connection.model, language);
+        }, voice, language === "ru" ? `Поприветствуй пользователя по-русски: «${greeting}» Затем слушай.` : language === "auto" ? "" : `Greet the caller briefly in ${LANGUAGES[language]}, then listen.`, connection.model, language, identityBlock, addressing);
       }
       socket.onopen = () => {
         if (closed || socket !== upstream) return;
@@ -865,7 +946,7 @@ export default function plugin(bb: BbPluginApi) {
           type: "session.update",
           session: {
             type: "realtime",
-            instructions: sessionInstructions(messageText, language),
+            instructions: [sessionInstructions(messageText, language), identityBlock, addressing].filter(Boolean).join("\n\n"),
             output_modalities: ["audio"],
             audio: {
               input: {
@@ -934,18 +1015,26 @@ export default function plugin(bb: BbPluginApi) {
       const { output } = await bb.sdk.threads.output({ threadId });
       const current = await settings.get();
       preferLive = current.connection === "live-first" || current.connection === "codex-live-first";
-      language = speechLanguage(current.speechLanguage);
-      voiceForCall = current.voice;
+      language = speechLanguage(profile?.language ?? current.speechLanguage);
+      addressing = addressInstruction(current.userName, current.addressForm, language);
+      // Read in parallel with routing; bounded by its own deadline.
+      const identityText = identity(threadId, language).catch(() => "");
+      voiceForCall = profile?.voices?.realtime ?? current.voice;
       if (closed) return;
       messageText = current.messageText === "rewritten" ? "rewritten" : "verbatim";
       vadThreshold = current.vadThreshold;
       silenceDurationMs = current.silenceDurationMs;
       noiseReduction = current.noiseReduction;
       startContext = contextUpdate(thread.title ?? thread.titleFallback ?? "Untitled", output);
-      if (current.connection === "live-first" && !current.openaiApiKey?.trim()) return switchToSubscription("Ключ Live не задан.");
+      if (current.connection === "live-first" && !current.openaiApiKey?.trim()) {
+        identityBlock = await identityText;
+        return switchToSubscription("Ключ Live не задан.");
+      }
       const connection = await resolveConnection();
       timing("route-resolved");
-      if (!closed) connect(connection, connection.protocol === "codex-live" ? current.codexLiveVoice : current.voice, connection.source.startsWith("plugin"));
+      identityBlock = await identityText;
+      timing("identity-loaded");
+      if (!closed) connect(connection, connection.protocol === "codex-live" ? profile?.voices?.live ?? current.codexLiveVoice : voiceForCall, connection.source.startsWith("plugin"));
     }
 
     return {
@@ -996,5 +1085,10 @@ export default function plugin(bb: BbPluginApi) {
         shutdown();
       },
     };
-  }));
+  };
+
+  const legacyCalls = resumableCalls(startCall);
+  const protocolCalls = v1Calls(startCall, async target => resolveTarget(target, await profiles()), message => bb.log.info(message));
+  bb.http.experimental_websocket("/session", context =>
+    context.url.searchParams.has("protocol") ? protocolCalls(context) : legacyCalls(context));
 }
