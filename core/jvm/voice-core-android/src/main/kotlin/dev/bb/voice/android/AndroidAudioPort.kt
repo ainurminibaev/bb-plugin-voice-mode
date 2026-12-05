@@ -26,7 +26,9 @@ import java.io.InputStream
 
 /** A test microphone: 16-bit mono PCM at the call's input rate, e.g. a fixture asset. */
 fun interface MicSource {
-    fun open(): InputStream
+    /** The stream for this call, or null to use the real microphone. */
+    @Throws(java.io.IOException::class)
+    fun open(): InputStream?
 }
 
 /**
@@ -115,8 +117,8 @@ class AndroidAudioPort @JvmOverloads constructor(
                 return post(s) { failed(AudioFailure.AUDIO_FOCUS_LOST) }
             }
             val frameBytes = s.inputHz / 50 * 2
-            if (fixture != null) s.mic = fixture.open()
-            else {
+            s.mic = fixture?.open()
+            if (s.mic == null) {
                 val min = AudioRecord.getMinBufferSize(s.inputHz, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
                 val recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, s.inputHz, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT, maxOf(min, frameBytes * 4))
