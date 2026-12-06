@@ -403,7 +403,14 @@ export default function plugin(bb: BbPluginApi) {
       const history = await bb.sdk.threads.promptHistory({ threadId, limit: "500", signal });
       const first = [...history].sort((a, b) => a.createdAt - b.createdAt)[0];
       const text = first?.input.map(part => (part.type === "text" ? part.text : "")).join("\n").trim();
-      return text || null;
+      if (text) return text;
+      // A spawned thread keeps its first prompt in project history only; its first turn request has it.
+      const [request] = await bb.sdk.threads.events.list({ threadId, order: "asc", limit: "1", types: ["client/turn/requested"], signal });
+      const input = (request as { data?: { input?: unknown } } | undefined)?.data?.input;
+      const requested = Array.isArray(input)
+        ? input.map(part => (part && typeof part === "object" && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string" ? (part as { text: string }).text : "")).join("\n").trim()
+        : "";
+      return requested || null;
     },
   }, message => bb.log.info(message));
 
